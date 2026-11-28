@@ -1,33 +1,35 @@
 package com.zoostarinc.timesheet.service.impl;
 
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Supplier;
 
 import org.springframework.stereotype.Service;
 
-import com.zoostarinc.timesheet.core.model.TimesheetKey;
 import com.zoostarinc.timesheet.core.model.WorkflowableTimesheet;
 import com.zoostarinc.timesheet.dao.entity.TimesheetEntity;
+import com.zoostarinc.timesheet.dao.entity.TimesheetKey;
+import com.zoostarinc.timesheet.dao.repository.TimesheetRepository;
 import com.zoostarinc.timesheet.service.TimesheetService;
 
+import jakarta.transaction.Transactional;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.zoostar.common.workflow.Action;
 import net.zoostar.common.workflow.State;
-import net.zoostar.kd.data.KeyBasedRepository;
 
 @Slf4j
 @Getter
 @Service
+@Transactional
 @RequiredArgsConstructor
 public class DefaultTimesheetService implements TimesheetService {
 
 	private final Map<String, State<WorkflowableTimesheet>> states;
 
-	private final KeyBasedRepository<TimesheetEntity, TimesheetKey, UUID> timesheetRepository;
+	private final TimesheetRepository timesheetRepository;
 
 	private final State<WorkflowableTimesheet> stateDraft;
 
@@ -58,13 +60,17 @@ public class DefaultTimesheetService implements TimesheetService {
 		return timesheet;
 	}
 
-	protected TimesheetEntity createDraftTimesheet(
-			KeyBasedRepository<TimesheetEntity, TimesheetKey, UUID> timesheetRepository,
+	protected TimesheetEntity createDraftTimesheet(TimesheetRepository timesheetRepository,
 			WorkflowableTimesheet timesheet, String defaultStateName) {
 		var persistable = new TimesheetEntity(new TimesheetKey(timesheet.getUserId(), timesheet.getPeriodEnding()));
 		persistable.setState(timesheet.getState() == null ? defaultStateName : timesheet.getState().getName());
 		timesheetRepository.save(persistable);
 		return persistable;
+	}
+
+	@Override
+	public Collection<TimesheetEntity> retrieveDrafts(String userId) {
+		return timesheetRepository.findByKeyUserIdAndState(userId, stateDraft.getName());
 	}
 
 }

@@ -1,6 +1,8 @@
 package com.zoostarinc.timesheet.app.controller;
 
+import java.util.Collection;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -13,10 +15,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zoostarinc.timesheet.app.config.SecurityConfig;
-import com.zoostarinc.timesheet.app.response.DraftTimesheetResponseSupplier;
+import com.zoostarinc.timesheet.app.response.WorkflowableTimesheetResponseFunction;
+import com.zoostarinc.timesheet.app.response.WorkflowableTimesheetsResponseFunction;
 import com.zoostarinc.timesheet.core.model.TimesheetRequest;
 import com.zoostarinc.timesheet.core.model.TimesheetResponse;
+import com.zoostarinc.timesheet.core.model.WorkflowableTimesheet;
 import com.zoostarinc.timesheet.core.request.RequestTimesheetSupplier;
+import com.zoostarinc.timesheet.dao.entity.TimesheetEntity;
 import com.zoostarinc.timesheet.service.TimesheetService;
 
 import lombok.RequiredArgsConstructor;
@@ -34,21 +39,25 @@ public class TimesheetController {
 
 	private final TimesheetService timesheetManager;
 
+	private final Function<WorkflowableTimesheet, TimesheetResponse> workflowableTimesheetResponseFunction = new WorkflowableTimesheetResponseFunction();
+
+	private final Function<Collection<TimesheetEntity>, Collection<TimesheetRequest>> timesheetsResponseFunction = new WorkflowableTimesheetsResponseFunction();
+
 	@Timeable(threshold = 10)
 	@GetMapping(path = "/draft", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<TimesheetResponse> draft() {
-		return ResponseEntity.ok(new DraftTimesheetResponseSupplier(timesheetManager.update(
+		return ResponseEntity.ok(workflowableTimesheetResponseFunction.apply(timesheetManager.update(
 				new RequestTimesheetSupplier(SecurityConfig.getCurrentSubject(), Optional.empty()),
-				DEFAULT_ACTION_NAME)).get());
+				DEFAULT_ACTION_NAME)));
 	}
 
 	@Timeable(threshold = 10)
 	@PostMapping(path = "/draft", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<TimesheetResponse> draft(@RequestBody(required = false) TimesheetRequest request) {
 		return new SuccessfulRequestLoggerResponseEntity<TimesheetResponse, TimesheetRequest>(
-				new DraftTimesheetResponseSupplier(timesheetManager.update(
+				workflowableTimesheetResponseFunction.apply(timesheetManager.update(
 						new RequestTimesheetSupplier(SecurityConfig.getCurrentSubject(), Optional.ofNullable(request)),
-						DEFAULT_ACTION_NAME)).get(),
+						DEFAULT_ACTION_NAME)),
 				request, objectMapper);
 	}
 
@@ -57,10 +66,17 @@ public class TimesheetController {
 	public ResponseEntity<TimesheetResponse> update(@PathVariable String action,
 			@RequestBody TimesheetRequest request) {
 		return new SuccessfulRequestLoggerResponseEntity<TimesheetResponse, TimesheetRequest>(
-				new DraftTimesheetResponseSupplier(timesheetManager.update(
-						new RequestTimesheetSupplier(SecurityConfig.getCurrentSubject(), Optional.of(request)), action))
-						.get(),
+				workflowableTimesheetResponseFunction.apply(timesheetManager.update(
+						new RequestTimesheetSupplier(SecurityConfig.getCurrentSubject(), Optional.of(request)),
+						action)),
 				request, objectMapper);
+	}
+
+	@Timeable(threshold = 10)
+	@GetMapping(path = "/drafts", produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<Collection<TimesheetRequest>> retrieve() {
+		return ResponseEntity.ok(timesheetsResponseFunction
+				.apply(timesheetManager.retrieveDrafts(SecurityConfig.getCurrentSubject())));
 	}
 
 }

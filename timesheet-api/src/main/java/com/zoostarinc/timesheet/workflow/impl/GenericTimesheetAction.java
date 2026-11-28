@@ -9,12 +9,12 @@ import lombok.ToString;
 import net.zoostar.common.workflow.Action;
 import net.zoostar.common.workflow.State;
 
-@Getter
 @ToString
 @EqualsAndHashCode
 @RequiredArgsConstructor
 public class GenericTimesheetAction implements Action<WorkflowableTimesheet> {
 
+	@Getter
 	private final String name;
 	
 	private final State<WorkflowableTimesheet> state;

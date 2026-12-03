@@ -5,6 +5,7 @@ logging:
     '[net.zoostar]': trace
 #    '[org.springframework.security]': info
     '[org.springframework.transaction]': trace
+    '[org.springframework.beans.factory.support]': debug
   pattern:
     dateformat: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36}: %msg%n"
 
